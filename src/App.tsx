@@ -1,17 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import {
+  onAuthStateChanged,
+  sendEmailVerification,
+  signOut,
+  User,
+} from 'firebase/auth';
 import {
   Download,
   FilePlus2,
   ImagePlus,
   LogIn,
   LogOut,
+  MailCheck,
   Pencil,
   Printer,
   Trash2,
   Upload,
 } from 'lucide-react';
-import { auth, googleProvider } from './firebase';
+import { auth } from './firebase';
 import {
   addStudentResult,
   batchImportStudents,
@@ -103,6 +109,9 @@ function ResultWorkspace() {
   const [printMode, setPrintMode] = useState<PrintMode>('tabulation');
   const [seedingSample, setSeedingSample] = useState(false);
   const [confirmDeleteExam, setConfirmDeleteExam] = useState(false);
+  const [emailVerifiedTick, setEmailVerifiedTick] = useState(0);
+  const [verificationMsg, setVerificationMsg] = useState<string | null>(null);
+  const [checkingVerify, setCheckingVerify] = useState(false);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
@@ -120,10 +129,12 @@ function ResultWorkspace() {
     return unsub;
   }, []);
 
+  const isVerifiedCloudUser = Boolean(user && user.emailVerified);
+
   useEffect(() => {
     if (!authReady) return;
 
-    if (user) {
+    if (user && user.emailVerified) {
       let cancelled = false;
       const initCloud = async () => {
         setExamsLoading(true);
@@ -160,7 +171,7 @@ function ResultWorkspace() {
     setProfile(null);
     setExams([]);
     setSelectedExamId(null);
-  }, [authReady, user, useLocalMode]);
+  }, [authReady, user, isVerifiedCloudUser, emailVerifiedTick, useLocalMode]);
 
   useEffect(() => {
     if (!authReady || !selectedExamId) {
@@ -168,7 +179,7 @@ function ResultWorkspace() {
       return;
     }
 
-    if (user) {
+    if (user && user.emailVerified) {
       setStudentsLoading(true);
       const unsub = subscribeExamStudents(
         selectedExamId,
@@ -188,12 +199,12 @@ function ResultWorkspace() {
       setStudents(loadLocalStudents(selectedExamId));
       setStudentsLoading(false);
     }
-  }, [authReady, user, useLocalMode, selectedExamId]);
+  }, [authReady, user, isVerifiedCloudUser, useLocalMode, selectedExamId]);
 
   useEffect(() => {
     if (!authReady || workspaceTab !== 'classwise') return;
 
-    if (user) {
+    if (user && user.emailVerified) {
       let cancelled = false;
       const loadAllClasses = async () => {
         setClassWiseLoading(true);
@@ -228,7 +239,7 @@ function ResultWorkspace() {
       setClassWiseStudentsMap(map);
       setClassWiseLoading(false);
     }
-  }, [authReady, workspaceTab, user, useLocalMode, exams, selectedExamId, students]);
+  }, [authReady, workspaceTab, user, isVerifiedCloudUser, useLocalMode, exams, selectedExamId, students]);
 
   const activeExam = useMemo(
     () => exams.find((e) => e.id === selectedExamId) || null,
@@ -264,11 +275,40 @@ function ResultWorkspace() {
     setUseLocalMode(true);
   };
 
-  const handleSwitchToCloudLogin = async () => {
+  const handleSwitchToAccountLogin = () => {
     try {
-      await signInWithPopup(auth, googleProvider);
+      localStorage.removeItem(LOCAL_MODE_PREF_KEY);
     } catch {
-      // User closed or blocked popup; keep current local workspace uninterrupted
+      // ignore storage errors
+    }
+    setUseLocalMode(false);
+  };
+
+  const handleCheckEmailVerification = async () => {
+    if (!user) return;
+    setCheckingVerify(true);
+    setVerificationMsg(null);
+    try {
+      await user.reload();
+      await user.getIdToken(true);
+      if (auth.currentUser?.emailVerified) {
+        setEmailVerifiedTick((t) => t + 1);
+      } else {
+        setVerificationMsg('ইমেইলটি এখনও ভেরিফাই হয়নি। ইনবক্স বা স্প্যাম ফোল্ডার যাচাই করে লিংকে ক্লিক করুন।');
+      }
+    } finally {
+      setCheckingVerify(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!user) return;
+    setVerificationMsg(null);
+    try {
+      await sendEmailVerification(user);
+      setVerificationMsg('নতুন ভেরিফিকেশন লিংক আপনার ইমেইলে পাঠানো হয়েছে।');
+    } catch {
+      setVerificationMsg('কিছুক্ষণ পর আবার চেষ্টা করুন।');
     }
   };
 
@@ -396,6 +436,69 @@ function ResultWorkspace() {
 
   if (!user && !useLocalMode) {
     return <AuthGate onContinueLocal={handleEnterLocalMode} />;
+  }
+
+  if (user && !user.emailVerified && !useLocalMode) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white border border-slate-200 rounded-xl p-7 space-y-5">
+          <div className="w-11 h-11 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
+            <MailCheck className="w-6 h-6" />
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-xl font-bold text-slate-900">আপনার ইমেইল যাচাই করুন</h1>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              নিরাপত্তার জন্য <strong className="text-slate-900">{user.email}</strong> ঠিকানায় একটি ভেরিফিকেশন লিংক পাঠানো হয়েছে। লিংকে ক্লিক করার পর নিচের বাটনে চাপুন।
+            </p>
+          </div>
+
+          {verificationMsg && (
+            <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
+              {verificationMsg}
+            </div>
+          )}
+
+          <div className="space-y-2.5 pt-1">
+            <button
+              type="button"
+              disabled={checkingVerify}
+              onClick={() => void handleCheckEmailVerification()}
+              className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 rounded-lg cursor-pointer"
+            >
+              {checkingVerify ? 'যাচাই হচ্ছে...' : 'ভেরিফিকেশন সম্পন্ন হয়েছে — প্রবেশ করুন'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleResendVerification()}
+              className="w-full py-2 px-4 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+            >
+              ভেরিফিকেশন ইমেইল আবার পাঠান
+            </button>
+
+            <div className="flex items-center justify-between pt-2 text-xs">
+              <button
+                type="button"
+                onClick={async () => {
+                  await signOut(auth);
+                  handleEnterLocalMode();
+                }}
+                className="text-emerald-700 hover:underline font-medium cursor-pointer"
+              >
+                লগইন ছাড়াই লোকাল মোডে চালান
+              </button>
+              <button
+                type="button"
+                onClick={() => void signOut(auth)}
+                className="text-slate-500 hover:text-slate-800 cursor-pointer"
+              >
+                লগআউট
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -682,11 +785,11 @@ function ResultWorkspace() {
             ) : (
               <button
                 type="button"
-                onClick={() => void handleSwitchToCloudLogin()}
+                onClick={handleSwitchToAccountLogin}
                 className="px-3 py-1.5 text-xs font-medium text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
               >
                 <LogIn className="w-3.5 h-3.5" />
-                <span>গুগল লগইন</span>
+                <span>লগইন / অ্যাকাউন্ট</span>
               </button>
             )}
           </div>
