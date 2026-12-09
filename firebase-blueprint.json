@@ -1,0 +1,181 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "School administrator or teacher profile and default school branding.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Teacher or administrator display name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "schoolName": {
+          "type": "string",
+          "description": "Default school name shown on result sheets.",
+          "maxLength": 150
+        },
+        "schoolAddress": {
+          "type": "string",
+          "description": "School address or EIIN line shown on result sheets.",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "schoolName", "schoolAddress", "createdAt", "updatedAt"]
+    },
+    "Exam": {
+      "title": "Exam",
+      "description": "An examination sheet configuration containing school metadata, class info, and subject definitions.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the teacher who created the exam.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schoolName": {
+          "type": "string",
+          "description": "Name of the school.",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "schoolAddress": {
+          "type": "string",
+          "description": "Address or EIIN of the school.",
+          "maxLength": 200
+        },
+        "examTitle": {
+          "type": "string",
+          "description": "Title of the examination (e.g. বার্ষিক পরীক্ষা ২০২৬).",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "className": {
+          "type": "string",
+          "description": "Class or grade name (e.g. অষ্টম শ্রেণি).",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "section": {
+          "type": "string",
+          "description": "Class section or group (e.g. ক).",
+          "maxLength": 40
+        },
+        "academicYear": {
+          "type": "string",
+          "description": "Academic year string.",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "subjects": {
+          "type": "array",
+          "description": "Bounded list (1 to 20) of subjects with id, name, fullMarks, and passMarks."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "schoolName",
+        "schoolAddress",
+        "examTitle",
+        "className",
+        "section",
+        "academicYear",
+        "subjects",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudentResult": {
+      "title": "StudentResult",
+      "description": "Individual student record with roll, name, and subject-wise marks under an exam.",
+      "type": "object",
+      "properties": {
+        "examId": {
+          "type": "string",
+          "description": "Parent exam document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the exam owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roll": {
+          "type": "string",
+          "description": "Student roll number.",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "name": {
+          "type": "string",
+          "description": "Student full name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "marks": {
+          "type": "object",
+          "description": "Map of subjectId to obtained numeric marks."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["examId", "ownerId", "roll", "name", "marks", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and school defaults owned strictly by userId."
+    },
+    "/exams/{examId}": {
+      "schema": { "$ref": "#/entities/Exam" },
+      "description": "Examination configurations and subject lists owned by ownerId."
+    },
+    "/exams/{examId}/students/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentResult" },
+      "description": "Student marks belonging to an exam, gated by the parent exam ownerId."
+    }
+  }
+}

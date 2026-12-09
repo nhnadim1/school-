@@ -1,0 +1,6 @@
+{
+  "name": "বিদ্যালয় ফলাফল ও মার্কশিট সিস্টেম",
+  "description": "সহজে শিক্ষার্থীদের নাম, রোল ও বিষয়ভিত্তিক নম্বর এন্ট্রি করে স্বয়ংক্রিয়ভাবে রেজাল্ট শীট, জিপিএ, মেধাক্রম এবং প্রিন্টযোগ্য মার্কশিট তৈরির সিস্টেম।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
